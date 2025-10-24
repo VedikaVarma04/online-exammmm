@@ -1,12 +1,21 @@
 // pre_sat_apps.js
 // -----------------------------
-
 //  REPLACE THESE with your Supabase project values:
 const SUPABASE_URL = 'https://hybsxuvdlgyhxkleowrk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh5YnN4dXZkbGd5aHhrbGVvd3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEyOTM5MzAsImV4cCI6MjA3Njg2OTkzMH0.BoxMK3T_lnH8f4kCvJXK3eDxoB2WlRpc6J5NmWlz5s0';
 // -----------------------------
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+
+// -----------------------------
+// GLOBAL VARIABLES
+// -----------------------------
+let selectedAvatar = AVATARS[0]; // default avatar
+let currentTest = null;
+let currentUser = null;  // <<<<< add here
+let profile = null;      // <<<<< add here
+
+// DOM references
 const tabLogin = document.getElementById('tabLogin');
 const tabRegister = document.getElementById('tabRegister');
 const loginForm = document.getElementById('loginForm');
@@ -65,10 +74,6 @@ const backToDash = document.getElementById('backToDash');
 // -----------------------------
 // GLOBALS
 // -----------------------------
-let selectedAvatar = null;
-let currentUser = null;
-let profile = null;
-let currentTest = null;
 
 // motivational quotes
 const QUOTES = [
@@ -344,6 +349,7 @@ btnLogout.addEventListener('click', async ()=>{
 
   welcomeSmall.innerText = "Welcome — please login or register";
 });
+
 
 // -----------------------------
 // DASHBOARD NAV

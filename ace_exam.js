@@ -7,7 +7,6 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // -----------------------------
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// DOM refs
 const tabLogin = document.getElementById('tabLogin');
 const tabRegister = document.getElementById('tabRegister');
 const loginForm = document.getElementById('loginForm');
@@ -47,7 +46,7 @@ const statAvgScore = document.getElementById('statAvgScore');
 const statAvgTime = document.getElementById('statAvgTime');
 const statPassChance = document.getElementById('statPassChance');
 
-const scoresChartCtx = document.getElementById('scoresChart').getContext('2d');
+const scoresChartCtx = document.getElementById('scoresChart')?.getContext('2d');
 let scoresChart = null;
 
 const recentList = document.getElementById('recentList');
@@ -61,17 +60,17 @@ const prevQbtn = document.getElementById('prevQ');
 const nextQbtn = document.getElementById('nextQ');
 const submitTestBtn = document.getElementById('submitTestBtn');
 const timeRemaining = document.getElementById('timeRemaining');
-
 const backToDash = document.getElementById('backToDash');
 
-// small helper utilities
-const formatTime = s => {
-  const mm = Math.floor(s/60).toString().padStart(2,'0');
-  const ss = Math.floor(s%60).toString().padStart(2,'0');
-  return `${mm}:${ss}`;
-};
+// -----------------------------
+// GLOBALS
+// -----------------------------
+let selectedAvatar = null;
+let currentUser = null;
+let profile = null;
+let currentTest = null;
 
-// built-in motivational quotes (randomized)
+// motivational quotes
 const QUOTES = [
   "Small progress each day adds up to big results.",
   "Practice beats talent when talent doesn't practice.",
@@ -80,9 +79,7 @@ const QUOTES = [
   "A little more practice — you'll be surprised how fast you improve."
 ];
 
-// Updated avatar list: you can replace URLs with your own images
-//Avatars 
-// avatar options (fun cartoon/adventurer style)
+// avatars
 const AVATARS = [
   'https://api.dicebear.com/6.x/adventurer/svg?seed=cartoon1',
   'https://api.dicebear.com/6.x/adventurer/svg?seed=cartoon2',
@@ -90,6 +87,17 @@ const AVATARS = [
   'https://api.dicebear.com/6.x/adventurer/svg?seed=cartoon4',
   'https://api.dicebear.com/6.x/adventurer/svg?seed=cartoon5'
 ];
+
+// -----------------------------
+// HELPER FUNCTIONS
+// -----------------------------
+const formatTime = s => {
+  const mm = Math.floor(s/60).toString().padStart(2,'0');
+  const ss = Math.floor(s%60).toString().padStart(2,'0');
+  return `${mm}:${ss}`;
+};
+
+quoteText.innerText = QUOTES[Math.floor(Math.random()*QUOTES.length)];
 
 // QUESTIONS DATABASE: 3 subjects × 2 levels × 10 Q each (simplified SAT-ish)
 const QUESTION_DB = {
@@ -211,44 +219,57 @@ const QUESTION_DB = {
   }
 };
 
-let selectedAvatar = AVATARS[0]; // default avatar
-let currentTest = null;
-
 // random quote
 quoteText.innerText = QUOTES[Math.floor(Math.random()*QUOTES.length)];
 
 // render avatars
-function renderAvatars(){
+function renderAvatars() {
   avatarList.innerHTML = '';
   AVATARS.forEach((url, i) => {
     const img = document.createElement('img');
     img.src = url;
     img.className = 'avatar';
-    if(i===0) img.classList.add('selected');
     img.onclick = () => {
+      selectedAvatar = url;
       document.querySelectorAll('.avatar').forEach(a=>a.classList.remove('selected'));
       img.classList.add('selected');
-      selectedAvatar = url;
     };
     avatarList.appendChild(img);
   });
+  selectedAvatar = AVATARS[0];
+  avatarList.querySelector('img').classList.add('selected');
 }
 renderAvatars();
+
+
 
 // tabs
 tabLogin.onclick = ()=>{ tabLogin.classList.add('active'); tabRegister.classList.remove('active'); loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); };
 tabRegister.onclick = ()=>{ tabRegister.classList.add('active'); tabLogin.classList.remove('active'); loginForm.classList.add('hidden'); registerForm.classList.remove('hidden'); };
 
-// register
-btnRegister.addEventListener('click', async (e)=>{
+// hide panels
+function hideAllPanels() {
+  dashboard.classList.add('hidden');
+  testChooser.classList.add('hidden');
+  testPanel.classList.add('hidden');
+  resultPanel.classList.add('hidden');
+  historyPanel.classList.add('hidden');
+}
+
+// -----------------------------
+// REGISTER
+// -----------------------------
+btnRegister.addEventListener('click', async e=>{
   e.preventDefault();
   const name = regName.value.trim();
   const email = regEmail.value.trim();
   const password = regPassword.value;
   if(!name || !email || password.length < 6){ alert('Please fill name/email and password (min 6 chars).'); return; }
   btnRegister.disabled = true;
+
   const { data, error } = await sb.auth.signUp({ email, password });
   if(error){ alert('Sign up error: '+error.message); btnRegister.disabled = false; return; }
+
   const user = data.user;
   try{
     await sb.from('profiles').insert([{ id: user.id, full_name: name, avatar: selectedAvatar }]);
@@ -262,26 +283,27 @@ btnRegister.addEventListener('click', async (e)=>{
   btnRegister.disabled = false;
 });
 
-
-// login
-btnLogin.addEventListener('click', async (e)=>{
+// -----------------------------
+// LOGIN
+// -----------------------------
+btnLogin.addEventListener('click', async e=>{
   e.preventDefault();
   const email = loginEmail.value.trim();
   const password = loginPassword.value;
-  if(!email || !password){ alert('Enter email and password'); return;   
-  }
+  if(!email || !password){ alert('Enter email and password'); return; }
   btnLogin.disabled = true;
-
 
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if(error){ alert('Login error: '+error.message); btnLogin.disabled = false; return; }
+
   currentUser = data.user;
   await afterLogin();
   btnLogin.disabled = false;
 });
 
-
-// after login
+// -----------------------------
+// AFTER LOGIN
+// -----------------------------
 async function afterLogin(){
   if(!currentUser){
     const r = await sb.auth.getUser();
@@ -292,9 +314,11 @@ async function afterLogin(){
   profile = data;
   showProfileUI();
   await loadDashboardData();
-};
+}
 
-// profile UI
+// -----------------------------
+// PROFILE UI
+// -----------------------------
 function showProfileUI(){
   authBox.classList.add('hidden');
   profileBox.classList.remove('hidden');
@@ -302,217 +326,36 @@ function showProfileUI(){
   profileAvatar.src = profile?.avatar || selectedAvatar;
   welcomeSmall.innerText = `Welcome, ${profile?.full_name || currentUser?.email}`;
   showDashboard();
+}
 
-
-
-// logout ✅ *FIXED HERE*
+// -----------------------------
+// LOGOUT
+// -----------------------------
 btnLogout.addEventListener('click', async ()=>{
   await sb.auth.signOut();
   currentUser = null;
   profile = null;
 
-  // Reset UI
   profileBox.classList.add('hidden');
   authBox.classList.remove('hidden');
-
   hideAllPanels();
   loginForm.classList.remove('hidden');
   tabLogin.click();
 
-  // Reset welcome message
   welcomeSmall.innerText = "Welcome — please login or register";
 });
 
-
-// navigation
+// -----------------------------
+// DASHBOARD NAV
+// -----------------------------
 btnDashboard.addEventListener('click', showDashboard);
 btnTakeTest.addEventListener('click', ()=>{ hideAllPanels(); testChooser.classList.remove('hidden'); });
 btnHistory.addEventListener('click', async ()=>{ hideAllPanels(); historyPanel.classList.remove('hidden'); await renderAllHistory(); });
 backToDash.addEventListener('click', showDashboard);
 
-// hide all panels
-function hideAllPanels(){
-  dashboard.classList.add('hidden');
-  testChooser.classList.add('hidden');
-  testPanel.classList.add('hidden');
-  resultPanel.classList.add('hidden');
-  historyPanel.classList.add('hidden');
-}
-
-// render all history
-async function renderAllHistory(){
-  if(!currentUser) return;
-  const { data: results } = await sb.from('results').select('*').eq('user_id', currentUser.id).order('created_at', {ascending:false});
-  allHistory.innerHTML = '';
-  results.forEach(r=>{
-    const li = document.createElement('li');
-    li.innerHTML = `<strong>${r.subject} (${r.level})</strong> — Score: ${r.score}/10 — Time: ${Math.round(r.time_taken_seconds)}s — ${new Date(r.created_at).toLocaleString()}`;
-    allHistory.appendChild(li);
-  });
-}
-
-// ---------- TEST FLOW ----------
-
-// startTest
-async function startTest(subject, level){
-  if(!currentUser){ alert('Please login first'); return; }
-  hideAllPanels();
-  testPanel.classList.remove('hidden');
-  testTitle.innerText = `${subject} — ${level}`;
-  const qset = (QUESTION_DB[subject] && QUESTION_DB[subject][level]) ? QUESTION_DB[subject][level] : [];
-  const questions = JSON.parse(JSON.stringify(qset)); // clone
-  currentTest = {
-    subject, level, questions,
-    index:0,
-    answers:new Array(questions.length).fill(null),
-    questionTimes:new Array(questions.length).fill(0),
-    startedAt: Date.now(),
-    timeLeft: 10*60,
-    timerInterval:null,
-    questionStartAt:Date.now()
-  };
-  timeRemaining.innerText = formatTime(currentTest.timeLeft);
-  if(currentTest.timerInterval) clearInterval(currentTest.timerInterval);
-  currentTest.timerInterval = setInterval(()=>{
-    currentTest.timeLeft--;
-    timeRemaining.innerText = formatTime(currentTest.timeLeft);
-    if(currentTest.timeLeft <= 0){
-      clearInterval(currentTest.timerInterval);
-      alert('Time is up! Submitting test automatically.');
-      submitTest();
-    }
-  },1000);
-  renderQuestion();
-}
-
-// renderQuestion
-function renderQuestion(){
-  if(!currentTest || !currentTest.questions || currentTest.questions.length===0){
-    questionBox.innerHTML = "<p>No questions available.</p>";
-    return;
-  }
-  const i = currentTest.index;
-  const q = currentTest.questions[i];
-  currentTest.questionStartAt = Date.now();
-
-  questionBox.innerHTML = '';
-  const qnum = document.createElement('div');
-  qnum.innerHTML = `<strong>Q${i+1}.</strong> ${q.q}`;
-  questionBox.appendChild(qnum);
-
-  const opts = document.createElement('div');
-  opts.className = 'options';
-
-  if(q.input){
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.name = 'answer';
-    inp.value = currentTest.answers[i] || '';
-    inp.placeholder = 'Type your answer';
-    inp.style.padding = '10px';
-    inp.style.width = '100%';
-    inp.onchange = ()=> currentTest.answers[i] = inp.value.trim();
-    opts.appendChild(inp);
-  } else {
-    (q.options || []).forEach(opt=>{
-      const label = document.createElement('label');
-      label.className = 'optionLabel';
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = 'opt';
-      radio.value = opt;
-      if(currentTest.answers[i]===opt) radio.checked = true;
-      radio.onchange = ()=>{
-        currentTest.answers[i] = opt;
-        const t = (Date.now() - currentTest.questionStartAt)/1000;
-        currentTest.questionTimes[i] = (currentTest.questionTimes[i] || 0) + t;
-      };
-      label.appendChild(radio);
-      label.appendChild(document.createTextNode(' ' + opt));
-      opts.appendChild(label);
-    });
-  }
-  questionBox.appendChild(opts);
-
-  prevQbtn.style.display = i>0 ? 'inline-block' : 'none';
-  nextQbtn.style.display = i < currentTest.questions.length-1 ? 'inline-block' : 'none';
-}
-
-// navigation
-prevQbtn.addEventListener('click', ()=>{
-  if(currentTest.questions[currentTest.index].input){
-    const el = questionBox.querySelector('input[name="answer"]');
-    if(el) currentTest.answers[currentTest.index] = el.value.trim();
-    currentTest.questionTimes[currentTest.index] = currentTest.questionTimes[currentTest.index] || ((Date.now() - currentTest.questionStartAt)/1000);
-  }
-  currentTest.index = Math.max(0, currentTest.index-1);
-  renderQuestion();
-});
-
-nextQbtn.addEventListener('click', ()=>{
-  if(currentTest.questions[currentTest.index].input){
-    const el = questionBox.querySelector('input[name="answer"]');
-    if(el) currentTest.answers[currentTest.index] = el.value.trim();
-    currentTest.questionTimes[currentTest.index] = currentTest.questionTimes[currentTest.index] || ((Date.now() - currentTest.questionStartAt)/1000);
-  }
-  currentTest.index = Math.min(currentTest.questions.length-1, currentTest.index+1);
-  renderQuestion();
-});
-
-// submit test
-submitTestBtn.addEventListener('click', submitTest);
-
-async function submitTest(){
-  if(!currentTest) return;
-  clearInterval(currentTest.timerInterval);
-  if(currentTest.questions[currentTest.index].input){
-    const el = questionBox.querySelector('input[name="answer"]');
-    if(el) currentTest.answers[currentTest.index] = el.value.trim();
-    currentTest.questionTimes[currentTest.index] = currentTest.questionTimes[currentTest.index] || ((Date.now() - currentTest.questionStartAt)/1000);
-  }
-
-  const qlen = currentTest.questions.length;
-  let score = 0;
-  for(let i=0;i<qlen;i++){
-    const q = currentTest.questions[i];
-    const ans = (currentTest.answers[i] || '').toString().trim().toLowerCase();
-    const correct = (q.a || '').toString().trim().toLowerCase();
-    if(ans && ans === correct) score++;
-  }
-  const timeTaken = (Date.now() - currentTest.startedAt)/1000;
-
-  try{
-    const payload = {
-      user_id: currentUser.id,
-      subject: currentTest.subject,
-      level: currentTest.level,
-      score: score,
-      time_taken_seconds: timeTaken,
-      per_question_times: currentTest.questionTimes
-    };
-    await sb.from('results').insert([payload]);
-  }catch(e){ console.error('store error', e); }
-
-  hideAllPanels();
-  resultPanel.classList.remove('hidden');
-  const resultText = document.getElementById('resultText');
-  resultText.innerText = `You scored ${score} out of ${qlen} — Time: ${Math.round(timeTaken)} seconds (avg ${(timeTaken/qlen).toFixed(1)}s / question).`;
-
-  const details = document.getElementById('resultDetails');
-  details.innerHTML = '<h4>Question detail</h4>';
-  const ul = document.createElement('ol');
-  for(let i=0;i<qlen;i++){
-    const li = document.createElement('li');
-    const q = currentTest.questions[i];
-    const given = currentTest.answers[i] || '(no answer)';
-    const ok = ((given.toString().trim().toLowerCase()) === (q.a.toString().trim().toLowerCase()));
-    li.innerHTML = `<strong>${q.q}</strong><br> Your answer: ${given} ${ok?'✅':'❌'} — Correct: ${q.a}`;
-    ul.appendChild(li);
-  }
-  details.appendChild(ul);
-}
-
-// ----- SHOW DASHBOARD -----
+// -----------------------------
+// DASHBOARD DATA
+// -----------------------------
 async function loadDashboardData(){
   if(!currentUser) return;
   const { data: results } = await sb.from('results').select('*').eq('user_id', currentUser.id);
@@ -545,13 +388,11 @@ async function loadDashboardData(){
   });
 }
 
-function showDashboard(){
-  hideAllPanels();
-  dashboard.classList.remove('hidden');
-}
-
-// ---------- attach startTest buttons dynamically ----------
+// -----------------------------
+// START TEST FIXED
+// -----------------------------
 document.querySelectorAll('.startTestBtn').forEach(btn=>{
   btn.onclick = ()=> startTest(btn.dataset.subject, btn.dataset.level);
 });
-startTest 
+// make startTest accessible globally for inline onclick in HTML
+window.startTest = startTest;

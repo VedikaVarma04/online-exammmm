@@ -2,8 +2,8 @@
 // -----------------------------
 
 //  REPLACE THESE with your Supabase project values:
-const SUPABASE_URL = 'https://piwfimfusutmuqjnhayy.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpd2ZpbWZ1c3V0bXVxam5oYXl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk1NjA2NDgsImV4cCI6MjA3NTEzNjY0OH0.DPBp3cmdQsyGzsUc7uQoXZB4y6kb6x7mR7wRlXG-Ulg';
+const SUPABASE_URL = 'https://hybsxuvdlgyhxkleowrk.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh5YnN4dXZkbGd5aHhrbGVvd3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjEyOTM5MzAsImV4cCI6MjA3Njg2OTkzMH0.BoxMK3T_lnH8f4kCvJXK3eDxoB2WlRpc6J5NmWlz5s0';
 // -----------------------------
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
